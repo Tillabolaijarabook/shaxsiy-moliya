@@ -70,10 +70,10 @@ jobs:
         run: |
           set -- "TELEGRAM_BOT_TOKEN=$TG_TOKEN"
           if [ -n "$TG_OWNER" ]; then set -- "$@" "TELEGRAM_OWNER_ID=$TG_OWNER"; fi
-          supabase secrets set --project-ref "$PROJECT_REF" "$@"
+          supabase secrets set --project-ref "$PROJECT_REF" --yes "$@"
 
       - name: Botni joylash
-        run: supabase functions deploy telegram-bot --project-ref "$PROJECT_REF" --no-verify-jwt
+        run: supabase functions deploy telegram-bot --project-ref "$PROJECT_REF" --no-verify-jwt --yes
 
       - name: Telegram webhook va buyruqlar menyusi
         run: |
