@@ -54,25 +54,49 @@ function rang(toifaId) {
 }
 const titra = (tur) => { try { tur === "ok" ? tg.HapticFeedback.notificationOccurred("success") : tur === "xato" ? tg.HapticFeedback.notificationOccurred("error") : tg.HapticFeedback.impactOccurred("light"); } catch {} };
 
-function tokenOl() { try { return localStorage.getItem(TOKEN_KALIT); } catch { return null; } }
-function tokenQoy(t) { try { t ? localStorage.setItem(TOKEN_KALIT, t) : localStorage.removeItem(TOKEN_KALIT); } catch {} }
+// Mini App va brauzer xotirasi alohida bo'lishi mumkin — kalitlarni ham ajratamiz
+const TK = MINI ? TOKEN_KALIT + "_tg" : TOKEN_KALIT;
+function tokenOl() { try { return localStorage.getItem(TK); } catch { return null; } }
+function tokenQoy(t) { try { t ? localStorage.setItem(TK, t) : localStorage.removeItem(TK); } catch {} }
 
-async function api(amal, malumot = {}) {
+// Xom so'rov
+async function soro(amal, malumot = {}) {
   const sarlavha = { "content-type": "application/json" };
   const tok = tokenOl();
-  if (!MINI && tok) sarlavha.authorization = "Bearer " + tok;
-  let r, j;
+  if (tok) sarlavha.authorization = "Bearer " + tok;
   try {
-    r = await fetch(API, { method: "POST", headers: sarlavha, body: JSON.stringify({ initData: MINI ? tg.initData : undefined, amal, ...malumot }) });
-    j = await r.json();
+    const r = await fetch(API, { method: "POST", headers: sarlavha, body: JSON.stringify({ amal, ...malumot }) });
+    return await r.json();
   } catch {
-    throw new Error("Internet bilan aloqa yo'q");
+    return { ok: false, xato: "Internet bilan aloqa yo'q" };
   }
-  if (!j.ok) {
-    if (j.xato === "kirish_kerak") { tokenQoy(null); kirishEkrani(); throw new Error("Qayta kiring"); }
-    throw new Error(j.xato || "Xato");
+}
+
+// Mini App: Telegram imzosi bilan seans ochish (bot kodi kerak emas)
+async function miniKirish() {
+  const j = await soro("kirish", { initData: tg.initData, qurilma: navigator.userAgent });
+  if (!j.ok) throw new Error(j.xato || "Kirib bo'lmadi");
+  tokenQoy(j.natija.token);
+}
+
+// Asosiy so'rov: seans yo'q bo'lsa — kirish, PIN kerak bo'lsa — PIN oynasi, keyin so'rov qayta yuboriladi
+async function api(amal, malumot = {}, qayta = true) {
+  const j = await soro(amal, malumot);
+  if (j.ok) {
+    if (j.pin_muddat) S.pinMuddat = Date.parse(j.pin_muddat);
+    return j.natija;
   }
-  return j.natija;
+  if (j.xato === "kirish_kerak") {
+    tokenQoy(null);
+    if (MINI && qayta) { await miniKirish(); return api(amal, malumot, false); }
+    kirishEkrani();
+    throw new Error("Qayta kiring");
+  }
+  if ((j.xato === "pin_kerak" || j.xato === "pin_yoq") && qayta) {
+    await pinSora(j.xato === "pin_yoq" ? "yangi" : "kirit");
+    return api(amal, malumot, false);
+  }
+  throw new Error(j.xato || "Xato");
 }
 
 function toast(matn, tugma, amal, ms = 4000) {
@@ -174,6 +198,7 @@ function asosiyEkran() {
       <h2>${ism ? "Salom, " + esc(ism) + " 👋" : "Shaxsiy moliya"}</h2>
       <button class="nav" id="sozlamaBtn" aria-label="Sozlamalar">⚙️</button>
     </div>
+    <div id="ornatKarta"></div>
     <div class="karta oy-karta">
       <div class="yorliq">${esc(oyNomi(h.bugun))} · rasxod</div>
       <div class="katta raqam">${som(h.oy.rasxod)} <span class="xira" style="font-size:16px;font-weight:500">so'm</span></div>
@@ -223,6 +248,7 @@ function asosiyEkran() {
   const hb = $("#hammasi");
   if (hb) hb.onclick = () => { S.yozuvlar = { oy: oyBoshi(bugun()), toifa: null }; ekran("yozuvlar"); };
   $("#sozlamaBtn").onclick = sozlamalar;
+  ornatKartaChiz();
 }
 
 function davrOraliq() {
@@ -573,80 +599,267 @@ function tasdiq(matn) {
   });
 }
 
-// ───────────────────────── Sozlamalar, o'rnatish ─────────────────────────
+// ───────────────────────── Telefonga o'rnatish (Android / iPhone / Telegram) ─────────────────────────
 let ornatishHodisa = null;
-window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); ornatishHodisa = e; });
-const ornatilgan = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-const iOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); ornatishHodisa = e; if (S.tab === "asosiy") ornatKartaChiz(); });
+window.addEventListener("appinstalled", () => { ornatishHodisa = null; toast("✅ Ilova o'rnatildi — bosh ekrandan oching"); ornatKartaChiz(); });
+const UA = navigator.userAgent;
+const ornatilgan = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const iOS = /iphone|ipad|ipod/i.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const android = /android/i.test(UA);
+const iosSafari = iOS && /Safari\//.test(UA) && !/CriOS|FxiOS|EdgiOS|OPiOS|YaBrowser|GSA\//.test(UA);
+const SAYT = location.origin + location.pathname;
+const chromeIntent = `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`;
+const ULASHISH = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>`;
 
-function ornatishMatni() {
-  if (MINI) return `Telefonga alohida ilova qilib o'rnatish uchun botga <b>/sayt</b> yozing — havolani brauzerda ochib, "Bosh ekranga qo'shish" ni tanlaysiz.`;
-  if (ornatilgan()) return "✅ Ilova o'rnatilgan.";
-  if (iOS) return `<b>iPhone'da o'rnatish:</b><br>
-    1) Sayt <b>Safari</b>'da ochilgan bo'lsin. Telegram ichida ochilgan bo'lsa — pastdagi <b>🧭 Safari</b> belgisini bosing
-    (yoki manzilni nusxalab Safari'ga qo'ying: <b>${esc(location.host + location.pathname)}</b>).<br>
-    2) Pastdagi <b>Ulashish ⎋</b> tugmasi → <b>«На экран "Домой"» / «Add to Home Screen»</b> → <b>Добавить</b>.<br>
-    3) Bosh ekrandagi <b>Moliya</b> ilovasini oching va botdagi <b>6 xonali kodni</b> kiriting
-    (o'rnatilgan ilova Safari bilan bir xotirada emas, shuning uchun bir marta kod kerak).`;
-  return `Brauzer menyusi <b>⋮</b> → <b>"Ilovani o'rnatish" / "Добавить на главный экран"</b>.`;
+function tgUyEkrani() {
+  return MINI && typeof tg.addToHomeScreen === "function" && tg.isVersionAtLeast && tg.isVersionAtLeast("8.0");
 }
 
+// O'rnatish bo'yicha yo'riqnoma va tugmalar (qurilma va brauzerga qarab)
+function ornatishBlok() {
+  if (MINI) {
+    if (tgUyEkrani()) return `
+      <div class="kichik xira">Bosh ekranda <b>Moliya</b> belgisi paydo bo'ladi — bosganda shu ilova Telegram orqali ochiladi (Android va iPhone).</div>
+      <button class="btn urgu" style="width:100%;margin-top:10px" data-ornat="tg">📲 Bosh ekranga qo'shish</button>`;
+    return `<div class="kichik xira">Telegram'ni yangilang yoki botga <b>/sayt</b> yozib, saytni telefonga o'rnating.</div>`;
+  }
+  if (ornatilgan()) return `<div class="kichik">✅ Ilova o'rnatilgan.</div>`;
+  if (iOS && !iosSafari) return `
+    <div class="kichik"><b>⚠️ Sayt Safari'da ochilmagan.</b> iPhone'da ilovani faqat <b>Safari</b> orqali o'rnatish mumkin.</div>
+    <div class="kichik xira" style="margin-top:6px">Telegram ichida ochilgan bo'lsa — pastdagi <b>🧭</b> (Safari) belgisini bosing. Yoki havolani nusxalab, Safari manzil qatoriga qo'ying.</div>
+    <button class="btn urgu" style="width:100%;margin-top:10px" data-ornat="nusxa">🔗 Havolani nusxalash</button>`;
+  if (iOS) return `
+    <div class="kichik">1) Pastdagi <b>Ulashish</b> ${ULASHISH} tugmasini bosing<br>
+      2) Ro'yxatni pastga suring → <b>«На экран "Домой"»</b> / <b>«Add to Home Screen»</b><br>
+      3) <b>«Добавить»</b> → bosh ekrandagi <b>Moliya</b>ni oching</div>
+    <div class="kichik xira" style="margin-top:6px">O'rnatilgan ilovada bir marta botdagi kod, keyin PIN so'raladi.</div>`;
+  if (ornatishHodisa) return `
+    <div class="kichik xira">Bosh ekranga alohida ilova bo'lib qo'shiladi.</div>
+    <button class="btn urgu" style="width:100%;margin-top:10px" data-ornat="prompt">📲 O'rnatish</button>`;
+  if (android) return `
+    <div class="kichik">Chrome menyusi <b>⋮</b> → <b>«Ilovani o'rnatish»</b> / <b>«Установить приложение»</b> yoki <b>«Добавить на главный экран»</b>.</div>
+    <div class="kichik xira" style="margin-top:6px">Bunday band ko'rinmasa — sayt Telegram ichida yoki boshqa brauzerda ochilgan. Chrome'da oching:</div>
+    <a class="btn urgu" style="width:100%;margin-top:10px;text-decoration:none" href="${chromeIntent}">🌐 Chrome'da ochish</a>`;
+  return `<div class="kichik">Brauzer manzil qatoridagi <b>o'rnatish</b> belgisini yoki menyudagi <b>«Ilovani o'rnatish»</b> ni bosing.</div>`;
+}
+
+function ornatishTugmalari(el, keyin) {
+  el.querySelectorAll("[data-ornat]").forEach((b) => b.onclick = async () => {
+    const t = b.dataset.ornat;
+    if (t === "tg") {
+      try { tg.addToHomeScreen(); } catch { toast("Telegram'ni yangilang"); }
+    } else if (t === "prompt" && ornatishHodisa) {
+      ornatishHodisa.prompt();
+      await ornatishHodisa.userChoice;
+      ornatishHodisa = null;
+    } else if (t === "nusxa") {
+      try { await navigator.clipboard.writeText(SAYT); toast("🔗 Nusxalandi. Safari'ni ochib, manzil qatoriga qo'ying"); }
+      catch { window.prompt("Havolani nusxalang:", SAYT); }
+    }
+    keyin && keyin();
+  });
+}
+
+const YOPILGAN = "sm_ornat_yopildi";
+function ornatKartaChiz() {
+  const joy = $("#ornatKarta");
+  if (!joy) return;
+  let yopilgan = false;
+  try { yopilgan = localStorage.getItem(YOPILGAN) === "1"; } catch {}
+  const chiz = () => {
+    joy.innerHTML = `<div class="karta" style="margin-bottom:10px">
+      <div class="davr" style="margin:0 0 6px"><b>📲 Telefonga o'rnating</b><button class="yop-x" data-yop-ornat aria-label="Yopish">✕</button></div>
+      ${ornatishBlok()}</div>`;
+    ornatishTugmalari(joy, ornatKartaChiz);
+    joy.querySelector("[data-yop-ornat]").onclick = () => { try { localStorage.setItem(YOPILGAN, "1"); } catch {} joy.innerHTML = ""; };
+  };
+  if (yopilgan) { joy.innerHTML = ""; return; }
+  if (MINI) {
+    if (!tgUyEkrani() || typeof tg.checkHomeScreenStatus !== "function") { joy.innerHTML = ""; return; }
+    try { tg.checkHomeScreenStatus((h) => { if (h === "missing") chiz(); else joy.innerHTML = ""; }); } catch { joy.innerHTML = ""; }
+    return;
+  }
+  if (ornatilgan()) { joy.innerHTML = ""; return; }
+  chiz();
+}
+
+// ───────────────────────── PIN ─────────────────────────
+let pinVaada = null;
+
+// rejim: "kirit" — PIN bilan ochish; "yangi" — birinchi marta PIN o'ylab topish; "ozgartir" — yangi PIN
+function pinSora(rejim = "kirit") {
+  if (pinVaada) return pinVaada;
+  pinVaada = new Promise((tayyor) => {
+    sheetYop();
+    const oyna = document.createElement("div");
+    oyna.id = "pinOyna";
+    document.body.appendChild(oyna);
+    let birinchi = null, kiritilgan = "", band = false;
+
+    const sarlavha = () => rejim === "kirit" ? "PIN kodni kiriting"
+      : birinchi ? "PIN'ni qayta kiriting" : rejim === "ozgartir" ? "Yangi PIN o'ylab toping" : "4 xonali PIN o'ylab toping";
+    const izoh = () => rejim === "kirit" ? "Seans 1 soat ochiq turadi"
+      : birinchi ? "Tasdiqlash uchun" : "Ilovaga kirishda (1 soatda bir) so'raladi";
+
+    oyna.innerHTML = `
+      <div class="pin-ichi">
+        <img class="logo" src="img/icon.svg" alt="">
+        <h2 id="pinSar"></h2>
+        <div class="xira kichik" id="pinIzoh"></div>
+        <div class="pin-nuqtalar" id="pinNuqta">${"<i></i>".repeat(4)}</div>
+        <div class="pin-xato" id="pinXato"></div>
+        <div class="pin-klav">
+          ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-n="${n}">${n}</button>`).join("")}
+          <span></span><button data-n="0">0</button><button data-n="del" aria-label="O'chirish">⌫</button>
+        </div>
+        <div class="pin-past">
+          ${rejim === "kirit" ? `<span class="xira kichik">PIN esdan chiqdimi? Botga <b>/pin</b> yozing</span>` : ""}
+          ${rejim === "ozgartir" ? `<button class="havola-btn" id="pinBekor">Bekor qilish</button>` : ""}
+          ${!MINI && rejim !== "ozgartir" ? `<button class="havola-btn" id="pinChiq">Chiqish</button>` : ""}
+        </div>
+      </div>`;
+    const chiz = () => {
+      $("#pinSar", oyna).textContent = sarlavha();
+      $("#pinIzoh", oyna).textContent = izoh();
+      oyna.querySelectorAll("#pinNuqta i").forEach((n, i) => n.classList.toggle("tola", i < kiritilgan.length));
+    };
+    const xato = (m) => {
+      $("#pinXato", oyna).textContent = m;
+      const n = $("#pinNuqta", oyna);
+      n.classList.remove("silkin"); void n.offsetWidth; n.classList.add("silkin");
+      titra("xato");
+      kiritilgan = ""; chiz();
+    };
+    const klav = (e) => {
+      if (/^\d$/.test(e.key)) bos(e.key);
+      else if (e.key === "Backspace") bos("del");
+    };
+    const yop = () => { document.removeEventListener("keydown", klav); oyna.remove(); pinVaada = null; };
+    const tugat = () => { yop(); tayyor(); };
+    const yubor = async () => {
+      band = true;
+      try {
+        if (rejim === "kirit") {
+          const j = await soro("pin_kirit", { pin: kiritilgan });
+          if (j.ok) { S.pinMuddat = Date.parse(j.natija.pin_muddat); titra("ok"); return tugat(); }
+          if (j.xato === "pin_yoq") { rejim = "yangi"; kiritilgan = ""; $("#pinXato", oyna).textContent = ""; return chiz(); }
+          if (j.xato === "kirish_kerak") {
+            tokenQoy(null);
+            if (MINI) { await miniKirish(); return xato("Qaytadan kiriting"); }
+            yop(); return kirishEkrani();
+          }
+          return xato(j.xato);
+        }
+        if (!birinchi) { birinchi = kiritilgan; kiritilgan = ""; $("#pinXato", oyna).textContent = ""; return chiz(); }
+        if (birinchi !== kiritilgan) { birinchi = null; return xato("PIN'lar mos kelmadi. Qaytadan o'ylab toping."); }
+        const j = await soro("pin_ornat", { pin: kiritilgan });
+        if (j.ok) { S.pinMuddat = Date.parse(j.natija.pin_muddat); titra("ok"); toast("🔐 PIN saqlandi"); return tugat(); }
+        birinchi = null;
+        if (j.xato === "pin_kerak") { rejim = "kirit"; return xato("Avval joriy PIN'ni kiriting"); }
+        return xato(j.xato || "Xato");
+      } catch (e) { xato(e.message); }
+      finally { band = false; }
+    };
+    const bos = (n) => {
+      if (band) return;
+      if (n === "del") { kiritilgan = kiritilgan.slice(0, -1); return chiz(); }
+      if (kiritilgan.length >= 4) return;
+      kiritilgan += n; titra(); chiz();
+      if (kiritilgan.length === 4) setTimeout(yubor, 120);
+    };
+    oyna.querySelectorAll("[data-n]").forEach((b) => b.onclick = () => bos(b.dataset.n));
+    document.addEventListener("keydown", klav);
+    const bek = $("#pinBekor", oyna);
+    if (bek) bek.onclick = tugat;
+    const ch = $("#pinChiq", oyna);
+    if (ch) ch.onclick = async () => { await soro("chiqish"); tokenQoy(null); yop(); kirishEkrani(); };
+    chiz();
+  });
+  return pinVaada;
+}
+
+// 1 soat o'tgach — qayta PIN (ilova ochiq turgan yoki fonga ketib qaytgan bo'lsa ham)
+function muddatTekshir() {
+  if (S.pinMuddat && Date.now() > S.pinMuddat && !pinVaada && tokenOl()) {
+    S.pinMuddat = null;
+    pinSora("kirit").then(() => yangila().then(() => ekran(S.tab))).catch(() => {});
+  }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) muddatTekshir(); });
+setInterval(muddatTekshir, 20000);
+
+// ───────────────────────── Sozlamalar ─────────────────────────
 function sozlamalar() {
+  const gacha = S.pinMuddat ? new Date(S.pinMuddat).toTimeString().slice(0, 5) : "";
   sheet(`
     <div class="sheet-bosh"><b>⚙️ Sozlamalar</b><button data-yop>✕</button></div>
     <div class="karta">
       <b>📲 Telefonga o'rnatish</b>
-      <div class="kichik xira" style="margin-top:4px">${ornatishMatni()}</div>
-      ${ornatishHodisa && !ornatilgan() ? `<button class="btn urgu" style="width:100%;margin-top:10px" id="ornat">O'rnatish</button>` : ""}
+      <div style="margin-top:6px">${ornatishBlok()}</div>
+    </div>
+    <div class="karta">
+      <b>🔐 Xavfsizlik</b>
+      <div class="kichik xira" style="margin-top:4px">Ilova 1 soat PIN'siz ochiq turadi, keyin yana PIN so'raydi.${gacha ? ` Hozirgi seans soat ${gacha} gacha.` : ""}</div>
+      <div class="ikki-btn">
+        <button class="btn" id="qulfBtn">🔒 Qulflash</button>
+        <button class="btn" id="pinOzgBtn">🔑 PIN'ni o'zgartirish</button>
+      </div>
     </div>
     <div class="karta">
       <b>🤖 Bot buyruqlari</b>
-      <div class="kichik xira" style="margin-top:4px">/oy — hisobot · /takroriy — har oylik to'lovlar · /soat 21 — kunlik xulosa vaqti · /qoldiq karta 500000 — hamyon qoldig'i</div>
+      <div class="kichik xira" style="margin-top:4px">/oy — hisobot · /takroriy — har oylik to'lovlar · /soat 21 — kunlik xulosa vaqti · /qoldiq karta 500000 — hamyon qoldig'i · /pin — PIN'ni tiklash</div>
     </div>
     ${MINI ? "" : `<button class="btn xavf" style="width:100%;margin-top:12px" id="chiqish">Chiqish</button>`}
   `, (el) => {
-    const o = $("#ornat", el);
-    if (o) o.onclick = async () => { ornatishHodisa.prompt(); await ornatishHodisa.userChoice; ornatishHodisa = null; sheetYop(); };
+    ornatishTugmalari(el, sheetYop);
+    $("#qulfBtn", el).onclick = async () => {
+      await soro("qulfla");
+      S.pinMuddat = null;
+      await pinSora("kirit");
+      ekran(S.tab);
+    };
+    $("#pinOzgBtn", el).onclick = () => pinSora("ozgartir");
     const c = $("#chiqish", el);
     if (c) c.onclick = async () => {
-      if (!(await tasdiq("Bu qurilmadan chiqilsinmi?"))) return;
-      try { await api("chiqish"); } catch {}
+      if (!(await tasdiq("Bu qurilmadan chiqilsinmi? Keyingi kirishda botdagi kod kerak bo'ladi."))) return;
+      await soro("chiqish");
       tokenQoy(null); sheetYop(); kirishEkrani();
     };
   });
 }
 
-// ───────────────────────── Kirish (sayt) ─────────────────────────
+// ───────────────────────── Kirish (sayt, birinchi marta) ─────────────────────────
 function kirishEkrani(xato) {
   $("#nav").hidden = true;
   $("#main").innerHTML = `
-    <div class="xato-blok" style="padding-top:40px">
+    <div class="xato-blok" style="padding-top:32px;padding-bottom:20px">
       <img class="logo" src="img/icon.svg" alt="">
       <h2 style="margin:12px 0 4px">Shaxsiy moliya</h2>
-      <div class="xira">Kirish uchun botga <b>/sayt</b> yozing — bot havola va 6 xonali kod beradi.</div>
+      <div class="xira">Birinchi kirish: botga <b>/sayt</b> yozing va 6 xonali kodni kiriting.<br>Keyingi safar — faqat 4 xonali PIN.</div>
     </div>
     <div class="karta">
-      <div class="maydon-nom" style="margin-top:0">Kod</div>
+      <div class="maydon-nom" style="margin-top:0">Botdagi kod</div>
       <input class="inp" id="kod" inputmode="numeric" maxlength="6" placeholder="••••••" autocomplete="one-time-code"
         style="font-size:28px;text-align:center;letter-spacing:.4em;font-weight:700">
       <div class="aqlli-izoh qizil" id="kodXato">${esc(xato || "")}</div>
       <button class="btn urgu" style="width:100%;margin-top:6px" id="kirBtn">Kirish</button>
     </div>
-    <div class="karta kichik xira">📲 ${ornatishMatni()}</div>`;
+    <div class="karta"><b>📲 Telefonga o'rnatish</b><div style="margin-top:6px">${ornatishBlok()}</div></div>`;
+  ornatishTugmalari($("#main"));
   const inp = $("#kod"), btn = $("#kirBtn");
   const kir = async () => {
     const kod = inp.value.replace(/\D/g, "");
     if (kod.length !== 6) { $("#kodXato").textContent = "6 xonali kodni kiriting"; return; }
     btn.disabled = true;
-    try {
-      const r = await api("kirish", { kod, qurilma: navigator.userAgent });
-      tokenQoy(r.token);
-      await boshla();
-    } catch (e) { $("#kodXato").textContent = e.message; btn.disabled = false; }
+    const j = await soro("kirish", { kod, qurilma: navigator.userAgent });
+    if (!j.ok) { $("#kodXato").textContent = j.xato; btn.disabled = false; return; }
+    tokenQoy(j.natija.token);
+    await pinSora(j.natija.pin_bor ? "kirit" : "yangi");
+    boshla();
   };
   inp.addEventListener("input", () => { inp.value = inp.value.replace(/\D/g, "").slice(0, 6); if (inp.value.length === 6) kir(); });
   btn.onclick = kir;
-  setTimeout(() => inp.focus(), 200);
 }
 
 // ───────────────────────── Ishga tushirish ─────────────────────────
@@ -670,6 +883,7 @@ async function boshla() {
     tg.expand();
     try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch {}
     tg.BackButton.onClick(sheetYop);
+    try { tg.onEvent("homeScreenAdded", () => { toast("✅ Bosh ekranga qo'shildi"); ornatKartaChiz(); }); } catch {}
   }
   document.querySelectorAll("#nav [data-tab]").forEach((b) => b.onclick = () => { titra(); ekran(b.dataset.tab); });
   $("#qoshBtn").onclick = () => { titra(); forma({ turi: "rasxod" }); };
@@ -677,15 +891,23 @@ async function boshla() {
 
   if ("serviceWorker" in navigator && !MINI) navigator.serviceWorker.register("sw.js").catch(() => {});
 
-  if (!MINI) {
+  if (MINI) {
+    if (!tokenOl()) {
+      try { await miniKirish(); }
+      catch (e) {
+        $("#nav").hidden = true;
+        $("#main").innerHTML = `<div class="xato-blok"><div class="e">⛔</div><p>${esc(e.message)}</p></div>`;
+        return;
+      }
+    }
+  } else {
     // Bot bergan havola: ...#kirish=<token>
     const m = location.hash.match(/kirish=([a-f0-9]{64})/);
     if (m) {
       history.replaceState(null, "", location.pathname);
-      try {
-        const r = await api("kirish", { havola: m[1], qurilma: navigator.userAgent });
-        tokenQoy(r.token);
-      } catch (e) { return kirishEkrani(e.message); }
+      const j = await soro("kirish", { havola: m[1], qurilma: navigator.userAgent });
+      if (!j.ok) return kirishEkrani(j.xato);
+      tokenQoy(j.natija.token);
     }
     if (!tokenOl()) return kirishEkrani();
   }

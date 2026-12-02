@@ -233,3 +233,29 @@ input, select, textarea { font-size: 16px !important; }
 .limit-qator .orta { flex: 1; min-width: 0; }
 .limit-qator .orta .yuqori { display: flex; justify-content: space-between; gap: 6px; font-size: 14px; }
 .limit-qator button.tahr { font-size: 13px; color: var(--havola); flex: none; }
+
+/* ── PIN ekrani ── */
+#pinOyna {
+  position: fixed; inset: 0; z-index: 50; background: var(--bg);
+  display: flex; align-items: center; justify-content: center;
+  padding: calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));
+  animation: paydo .15s; overflow-y: auto;
+}
+.pin-ichi { width: 100%; max-width: 340px; text-align: center; }
+.pin-ichi h2 { margin: 14px 0 4px; }
+.pin-nuqtalar { display: flex; justify-content: center; gap: 18px; margin: 26px 0 8px; }
+.pin-nuqtalar i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--xira); transition: all .12s; }
+.pin-nuqtalar i.tola { background: var(--urgu); border-color: var(--urgu); transform: scale(1.1); }
+.pin-nuqtalar.silkin { animation: silkin .35s; }
+@keyframes silkin { 20%, 60% { transform: translateX(-9px); } 40%, 80% { transform: translateX(9px); } }
+.pin-xato { color: var(--qizil); font-size: 13px; min-height: 36px; padding: 0 10px; }
+.pin-klav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 6px auto 0; max-width: 280px; }
+.pin-klav button {
+  aspect-ratio: 1; max-width: 76px; width: 100%; justify-self: center; border-radius: 50%;
+  background: var(--karta); font-size: 28px; font-weight: 500; transition: transform .08s, background .08s;
+}
+.pin-klav button:active { transform: scale(.92); background: var(--urgu-och); }
+.pin-klav button[data-n="del"] { background: none; font-size: 24px; color: var(--xira); }
+.pin-past { margin-top: 22px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.havola-btn { color: var(--havola); font-weight: 600; font-size: 14px; padding: 6px 12px; }
+.yop-x { width: 26px; height: 26px; border-radius: 50%; background: var(--bg); color: var(--xira); font-size: 12px; flex: none; }

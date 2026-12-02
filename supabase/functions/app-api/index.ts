@@ -148,39 +148,58 @@ async function sha256(t: string) {
   return hex(await crypto.subtle.digest("SHA-256", enc.encode(t)));
 }
 
-// Sayt: bot bergan kod yoki havola → sessiya tokeni (token faqat brauzerda saqlanadi, bazada — xeshi)
-async function kirish(d: any) {
-  const kod = typeof d.kod === "string" && /^\d{6}$/.test(d.kod) ? d.kod : null;
-  const havola = typeof d.havola === "string" && /^[a-f0-9]{64}$/.test(d.havola) ? d.havola : null;
-  if (!kod && !havola) throw new Xato("Kodni kiriting");
-  const token = hex(crypto.getRandomValues(new Uint8Array(32)).buffer);
-  const r = await rpc<any>("kirish", {
-    p_kod: kod, p_havola_xesh: havola ? await sha256(havola) : null,
-    p_token_xesh: await sha256(token), p_qurilma: String(d.qurilma ?? "").slice(0, 200),
-  });
-  if (r.xato) throw new Xato(r.xato, 401);
-  return { token };
-}
+const tokenOl = (req: Request) => {
+  const t = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  return /^[a-f0-9]{64}$/.test(t) ? t : null;
+};
 
-async function foydalanuvchiId(req: Request, d: any): Promise<number> {
+// Kirish → sessiya tokeni (token faqat qurilmada, bazada — xeshi). Keyin PIN.
+//   Mini App: Telegram initData imzosi;  Sayt: bot bergan 6 xonali kod yoki havola
+async function kirish(d: any) {
+  const token = hex(crypto.getRandomValues(new Uint8Array(32)).buffer);
+  const tokenXesh = await sha256(token);
+  const qurilma = String(d.qurilma ?? "").slice(0, 200);
+  let f: number;
   if (d.initData) {
     const tg = await initDataTekshir(String(d.initData));
     if (!tg) throw new Xato("Telegram imzosi tekshiruvdan o'tmadi. Ilovani qayta oching.", 401);
     if (!ruxsatmi(tg.id)) throw new Xato("⛔ Bu shaxsiy ilova.", 403);
     const { data: u } = await db.from("foydalanuvchilar").select("id").eq("telegram_id", tg.id).maybeSingle();
     if (!u) throw new Xato("Avval botga /start yozing", 403);
-    return u.id;
+    f = u.id;
+    await rpc("sessiya_yarat", { f, p_token_xesh: tokenXesh, p_qurilma: "Telegram · " + qurilma });
+  } else {
+    const kod = typeof d.kod === "string" && /^\d{6}$/.test(d.kod) ? d.kod : null;
+    const havola = typeof d.havola === "string" && /^[a-f0-9]{64}$/.test(d.havola) ? d.havola : null;
+    if (!kod && !havola) throw new Xato("Kodni kiriting");
+    const r = await rpc<any>("kirish", {
+      p_kod: kod, p_havola_xesh: havola ? await sha256(havola) : null, p_token_xesh: tokenXesh, p_qurilma: qurilma,
+    });
+    if (r.xato) throw new Xato(r.xato, 401);
+    f = r.foydalanuvchi_id;
   }
-  const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
-  if (/^[a-f0-9]{64}$/.test(token)) {
-    const f = await rpc<number | null>("sessiya_tekshir", { p_token_xesh: await sha256(token) });
-    if (f) {
-      const { data: u } = await db.from("foydalanuvchilar").select("telegram_id").eq("id", f).single();
-      if (u && ruxsatmi(u.telegram_id)) return f;
-      throw new Xato("⛔ Bu shaxsiy ilova.", 403);
-    }
-  }
-  throw new Xato("kirish_kerak", 401);
+  const { data: u } = await db.from("foydalanuvchilar").select("pin_xesh").eq("id", f).single();
+  return { token, pin_bor: !!u?.pin_xesh };
+}
+
+interface Seans { f: number; telegram_id: number; pin_bor: boolean; ochiq: boolean; pin_muddat: string | null }
+
+async function seans(req: Request): Promise<{ s: Seans; xesh: string }> {
+  const token = tokenOl(req);
+  if (!token) throw new Xato("kirish_kerak", 401);
+  const xesh = await sha256(token);
+  const s = await rpc<Seans | null>("sessiya_holat", { p_token_xesh: xesh });
+  if (!s) throw new Xato("kirish_kerak", 401);
+  if (!ruxsatmi(s.telegram_id)) throw new Xato("⛔ Bu shaxsiy ilova.", 403);
+  return { s, xesh };
+}
+
+// PIN natijasidagi xatolarni HTTP holatiga aylantirish
+function pinNatija(r: any) {
+  if (r.xato === "kirish_kerak") throw new Xato("kirish_kerak", 401);
+  if (r.xato === "pin_kerak" || r.xato === "pin_yoq") throw new Xato(r.xato, 423);
+  if (r.xato) throw new Xato(r.xato, 400);
+  return r;
 }
 
 Deno.serve(async (req) => {
@@ -188,16 +207,39 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ xato: "POST kerak" }, 405);
   try {
     const d = await req.json();
-    if (d.amal === "kirish") return json({ ok: true, natija: await kirish(d) });
-    if (d.amal === "chiqish") {
-      const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
-      if (token) await db.from("sessiyalar").delete().eq("token_xesh", await sha256(token));
-      return json({ ok: true, natija: {} });
+    switch (d.amal) {
+      case "kirish":
+        return json({ ok: true, natija: await kirish(d) });
+      case "chiqish": {
+        const t = tokenOl(req);
+        if (t) await db.from("sessiyalar").delete().eq("token_xesh", await sha256(t));
+        return json({ ok: true, natija: {} });
+      }
+      case "seans": {
+        const { s } = await seans(req);
+        return json({ ok: true, natija: { pin_bor: s.pin_bor, ochiq: s.ochiq, pin_muddat: s.pin_muddat } });
+      }
+      case "pin_ornat": {
+        const { xesh } = await seans(req);
+        return json({ ok: true, natija: pinNatija(await rpc("pin_ornat", { p_token_xesh: xesh, p_pin: String(d.pin ?? "") })) });
+      }
+      case "pin_kirit": {
+        const { xesh } = await seans(req);
+        return json({ ok: true, natija: pinNatija(await rpc("pin_kirit", { p_token_xesh: xesh, p_pin: String(d.pin ?? "") })) });
+      }
+      case "qulfla": {
+        const { xesh } = await seans(req);
+        await rpc("qulfla", { p_token_xesh: xesh });
+        return json({ ok: true, natija: {} });
+      }
     }
-    const f = await foydalanuvchiId(req, d);
+    // Qolgan hamma amal: seans PIN bilan ochiq bo'lishi shart
+    const { s } = await seans(req);
+    if (!s.pin_bor) throw new Xato("pin_yoq", 423);
+    if (!s.ochiq) throw new Xato("pin_kerak", 423);
     const amal = AMALLAR[String(d.amal)];
     if (!amal) throw new Xato("Noma'lum amal");
-    return json({ ok: true, natija: await amal(f, d) });
+    return json({ ok: true, natija: await amal(s.f, d), pin_muddat: s.pin_muddat });
   } catch (e) {
     const status = e instanceof Xato ? e.status : 500;
     if (status === 500) console.error(e);

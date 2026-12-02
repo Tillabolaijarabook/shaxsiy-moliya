@@ -59,8 +59,14 @@ Bitta kod (`app/`) ikkalasida ishlaydi:
 | 🧾 Yozuvlar | Oy bo'yicha, kunlarga bo'lingan; bosib tahrirlash yoki o'chirish (qaytarish mumkin) |
 | 🎯 Limitlar | Har toifaga oylik limit, qancha qolgani |
 
-**Telefonga o'rnatish**: botga `/sayt` → havolani oching → Android: menyu ⋮ → «Ilovani o'rnatish»;
-iPhone (Safari): Ulashish → «Bosh ekranga qo'shish» → ilovani ochib, bot bergan kodni kiriting.
+**Kirish va PIN**: birinchi marta — Mini App'da Telegram orqali o'zi, saytda botdagi `/sayt` kodi bilan;
+keyin 4 xonali **PIN** o'ylab topiladi. Seans **1 soat**, keyin yana PIN. 5 marta xato — 15 daqiqa blok.
+PIN esdan chiqsa — botga `/pin`. Tekshiruv serverda (PIN bazada bcrypt xesh bo'lib saqlanadi).
+
+**Telefonga o'rnatish**:
+* Eng oson (Android va iPhone): botdagi **📱 Ilova** → **Bosh ekranga qo'shish** — Telegram orqali ochiladigan belgi.
+* Sayt sifatida: botga `/sayt` → Android: Chrome ⋮ → «Ilovani o'rnatish» (Telegram ichida ochilsa — «Chrome'da ochish» tugmasi);
+  iPhone: **Safari**'da oching → Ulashish → «На экран "Домой"» → ilovada botdagi kodni kiriting.
 
 ## O'rnatish (bir marta)
 

@@ -130,7 +130,8 @@ Toifani bir marta to'g'rilasangiz, keyingi safar o'zim eslab qolaman.
 /takroriy — har oylik to'lovlar: <code>/takroriy ijara 2 mln 5</code> (har oyning 5-sanasida)
 /soat — kunlik xulosa vaqti: <code>/soat 21</code>
 /ilova — 📱 ilovani ochish (grafiklar, tezkor tugmalar)
-/sayt — brauzerda kirish / telefonga o'rnatish uchun kod`;
+/sayt — brauzerda kirish / telefonga o'rnatish uchun kod
+/pin — ilova PIN'ini unutdingizmi? Tozalab, yangisini qo'yasiz`;
 
 const ILOVA_TUGMA: Klav = [[{ text: "📱 Ilovani ochish", web_app: { url: APP_URL } }]];
 
@@ -152,6 +153,9 @@ async function saytKirish(u: Foyd, chat: number) {
     "   (tugma Telegram ichida ochsa — pastdagi 🧭 Safari belgisini bosing)",
     "2) Ulashish ⎋ → «На экран \"Домой\"» → Добавить",
     "3) Bosh ekrandagi «Moliya»ni oching va yuqoridagi kodni kiriting",
+    "",
+    "🔐 Kirgach 4 xonali PIN o'ylab topasiz. Keyingi safar — faqat PIN (1 soatda bir so'raladi).",
+    "📲 Yana oson yo'l: botdagi «📱 Ilova» → ⚙️ → «Bosh ekranga qo'shish» (Telegram orqali ochiladi).",
     "",
     "Kodni hech kimga bermang.",
   ].join("\n"), [[{ text: "🌐 Saytni ochish", url: `${APP_URL}#kirish=${havola}` }]]);
@@ -229,6 +233,9 @@ async function buyruq(u: Foyd, chat: number, matn: string) {
       return yubor(chat, "📱 Ilova: bosh sahifa, tezkor tugmalar, grafikli hisobotlar va limitlar.", ILOVA_TUGMA);
     case "sayt":
       return saytKirish(u, chat);
+    case "pin":
+      await rpc("pin_tozala", { f: u.id });
+      return yubor(chat, "🔑 PIN tozalandi. Ilovani ochsangiz, yangi 4 xonali PIN o'ylab topishni so'raydi.\nHamma qurilmalardagi seanslar qulflandi.", ILOVA_TUGMA);
     case "yordam":
     case "help":
       return yubor(chat, YORDAM);

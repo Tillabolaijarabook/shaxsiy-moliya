@@ -1,6 +1,6 @@
 // Ilova qobig'ini keshlaydi (tez ochilishi va o'rnatilishi uchun). Ma'lumotlar (API) har doim internetdan.
-const KESH = "moliya-v4";
-const FAYLLAR = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest", "img/icon-192.png", "img/icon.svg"];
+const KESH = "moliya-v5";
+const FAYLLAR = ["./", "index.html", "style.css?v=5", "app.js?v=5", "manifest.webmanifest", "img/icon-192.png", "img/icon.svg"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(KESH).then((c) => c.addAll(FAYLLAR)).then(() => self.skipWaiting()));

@@ -109,6 +109,7 @@ jobs:
             {"command":"limit","description":"Oylik limitlar"},
             {"command":"takroriy","description":"Har oylik toʻlovlar"},
             {"command":"sayt","description":"Saytga kirish / telefonga oʻrnatish"},
+            {"command":"pin","description":"Ilova PIN kodini tiklash"},
             {"command":"yordam","description":"Qanday yozish kerak"}]}' | grep -q '"ok":true'
           curl -sS "$API/setChatMenuButton" -H 'content-type: application/json' \
             -d "{\"menu_button\":{\"type\":\"web_app\",\"text\":\"📱 Ilova\",\"web_app\":{\"url\":\"$APP_URL\"}}}" | grep -q '"ok":true'
