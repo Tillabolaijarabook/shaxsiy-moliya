@@ -1,2 +1,84 @@
-# shaxsiy-moliya
-Shaxsiy moliya: Telegram bot + Mini App + sayt (Supabase)
+# Shaxsiy moliya
+
+Oylik daromad va xarajatlar hisobi: **Telegram bot** (keyinroq Mini App va sayt) + **Supabase** bazasi.
+Pul qayerga ketyapti, qaysi kunlari ko'p sarflanyapti — hisobot va xulosalar bilan.
+
+```
+Telegram ──► Supabase Edge Function (telegram-bot) ──► PostgreSQL (jadvallar + hisobot funksiyalari)
+                    ▲
+          pg_cron (har 10 daqiqa): kunlik / haftalik / oylik xulosa, takroriy to'lovlar
+
+GitHub (main) ──► GitHub Actions: sinovlar → baza migratsiyasi → bot joylanadi → webhook o'rnatiladi
+```
+
+## Bot qanday ishlaydi
+
+Oddiy yozasiz — bot **tayyor kartochka** chiqaradi, **✅ Tasdiqlash** ni bossangiz bazaga yoziladi:
+
+| Yozasiz | Bot tushunadi |
+|---|---|
+| `taksi 25000` | 📉 Rasxod · 🚕 Transport · 25 000 |
+| `obed 45k` yoki `obed 45` | 🍽 Kafe · 45 000 |
+| `+5 mln oylik` | 📈 Daromad · 💼 Oylik · 5 000 000 |
+| `kecha benzin 200 ming` | ⛽ Avto · 200 000 · kechagi sana |
+| `25.11 dori 80000` | 💊 Sog'liq · 25-noyabr |
+| `kartadan bozor 150 000` | 🛒 Oziq-ovqat · 💳 Karta |
+| `choy` (summasiz) | oxirgi marta qancha yozgan bo'lsangiz — shu summa |
+
+* **O'rganadi**: toifa yoki hamyonni bir marta to'g'rilab tasdiqlasangiz, keyingi safar o'zi shunday yozadi (summasi bilan).
+* **Bir xil bo'lsa — faqat tasdiqlash**: `/tez` — tez-tez yoziladiganlar tugma bo'lib chiqadi, bosasiz → kartochka tayyor.
+* **Takroriy to'lovlar**: `/takroriy ijara 2 mln 5` — har oyning 5-sanasida tayyor kartochka keladi.
+* **Ikki marta yozishdan himoya**: bugun xuddi shunday yozuv bo'lsa, "yana qo'shaymi?" deb so'raydi.
+* **Bekor qilish**: saqlangandan keyin "↩️ Bekor qilish", yoki `/oxirgi` → 🗑.
+* Bir xabarda bir necha qator yozsangiz — har biri alohida kartochka.
+
+**Hisobotlar**: `/bugun`, `/hafta`, `/oy`, `/otganoy`, `/hamyonlar`, `/limit`.
+Avtomatik: har kuni soat 21:00 (`/soat 22` bilan o'zgaradi) — kunlik xulosa; dushanba 09:00 — o'tgan hafta;
+har oyning 1-sanasi 09:00 — o'tgan oy yakuni.
+
+**Xulosalar** (avtomatik topiladi): qaysi hafta kuni ko'p sarflanadi, dam olish va ish kunlari farqi,
+oldingi oy/haftaga nisbatan qaysi toifa oshgan, kunlik o'rtacha, oy oxiriga prognoz, jamg'arma foizi, limitlar.
+
+## O'rnatish (bir marta)
+
+Supabase loyihasi: `ngopcjgkpdixdjsyouxv` (Shaxsiy moliya).
+
+1. **Supabase access token**: https://supabase.com/dashboard/account/tokens → *Generate new token*.
+2. **GitHub secretlar**: repo → *Settings → Secrets and variables → Actions → New repository secret*:
+
+   | Nomi | Qiymati |
+   |---|---|
+   | `SUPABASE_ACCESS_TOKEN` | 1-qadamdagi token |
+   | `SUPABASE_DB_PASSWORD` | Supabase loyihasini ochganda qo'ygan baza paroli |
+   | `TELEGRAM_BOT_TOKEN` | @BotFather bergan token |
+   | `TELEGRAM_OWNER_ID` | *(ixtiyoriy)* sizning Telegram ID raqamingiz (@userinfobot). Qo'ymasangiz — botga birinchi `/start` bosgan odam yagona egasi bo'ladi |
+
+3. *Actions → Supabase'ga joylash → Run workflow* (yoki `main` ga istalgan o'zgarish).
+   Tugagach botga `/start` yozing.
+
+> Baza paroli esdan chiqqan bo'lsa: Supabase → *Project Settings → Database → Reset database password*.
+
+## Tuzilma
+
+```
+supabase/
+  migrations/                 baza: jadvallar, funksiyalar, cron
+  functions/telegram-bot/     bot (Deno, Edge Function)
+  functions/_shared/          parser.ts — matnni tushunish, hisobot.ts — hisobot va xulosalar
+  tests/                      sinovlar (GitHub Actions'da har safar ishlaydi)
+.github/workflows/joylash.yml sinov → joylash
+```
+
+**Xavfsizlik**: bazaga faqat Edge Function (service_role) kiradi; RLS yoqilgan, ochiq kalit bilan hech narsa o'qib bo'lmaydi.
+Telegram so'rovlari maxfiy webhook kaliti bilan tekshiriladi; bot faqat egasiga javob beradi.
+Hech narsa butunlay o'chirilmaydi — o'chirilgan yozuv `ochirilgan` vaqti bilan qoladi.
+
+**Mahalliy sinov**: `node supabase/tests/parser.test.ts` va `sh supabase/tests/ishga_tushir.sh` (PostgreSQL kerak).
+
+## Keyingi bosqichlar
+
+- [ ] Mini App / sayt: bosh sahifa, grafiklar (kalendar issiqlik xaritasi, toifalar), yozuvlarni tahrirlash
+- [ ] Hamyonlar orasida o'tkazma (`kartadan naqdga 500k`)
+- [ ] Qarzlar (berdim / oldim)
+- [ ] Excel'ga eksport
+- [ ] Ixtiyoriy: ovozli xabar va chek rasmini o'qish (AI)
