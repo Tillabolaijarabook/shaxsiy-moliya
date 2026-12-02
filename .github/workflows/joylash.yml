@@ -51,9 +51,9 @@ jobs:
       - name: Secretlar borligini tekshirish
         run: |
           xato=0
-          for v in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD TG_TOKEN; do
-            if [ -z "${!v}" ]; then echo "::error::GitHub secret qo'yilmagan: $v"; xato=1; fi
-          done
+          [ -n "$SUPABASE_ACCESS_TOKEN" ] || { echo "::error::GitHub secret qo'yilmagan: SUPABASE_ACCESS_TOKEN"; xato=1; }
+          [ -n "$SUPABASE_DB_PASSWORD" ]  || { echo "::error::GitHub secret qo'yilmagan: SUPABASE_DB_PASSWORD"; xato=1; }
+          [ -n "$TG_TOKEN" ]              || { echo "::error::GitHub secret qo'yilmagan: TELEGRAM_BOT_TOKEN"; xato=1; }
           exit $xato
 
       - uses: supabase/setup-cli@v1
