@@ -8,13 +8,14 @@ import {
 } from "../_shared/hisobot.ts";
 
 const TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
+const APP_URL = Deno.env.get("APP_URL") ?? "https://tillabolaijarabook.github.io/shaxsiy-moliya/";
 const EGASI = Deno.env.get("TELEGRAM_OWNER_ID") ? Number(Deno.env.get("TELEGRAM_OWNER_ID")) : null;
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
 });
 
 // ───────────────────────── Yordamchilar ─────────────────────────
-type Tugma = { text: string; callback_data?: string; url?: string };
+type Tugma = { text: string; callback_data?: string; url?: string; web_app?: { url: string } };
 type Klav = Tugma[][];
 
 async function tg(method: string, body: Record<string, unknown>) {
@@ -123,7 +124,29 @@ Toifani bir marta to'g'rilasangiz, keyingi safar o'zim eslab qolaman.
 /oxirgi — oxirgi yozuvlar (o'chirish)
 /limit — oylik limitlar: <code>/limit kafe 1 mln</code>
 /takroriy — har oylik to'lovlar: <code>/takroriy ijara 2 mln 5</code> (har oyning 5-sanasida)
-/soat — kunlik xulosa vaqti: <code>/soat 21</code>`;
+/soat — kunlik xulosa vaqti: <code>/soat 21</code>
+/ilova — 📱 ilovani ochish (grafiklar, tezkor tugmalar)
+/sayt — brauzerda kirish / telefonga o'rnatish uchun kod`;
+
+const ILOVA_TUGMA: Klav = [[{ text: "📱 Ilovani ochish", web_app: { url: APP_URL } }]];
+
+async function saytKirish(u: Foyd, chat: number) {
+  const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+  const kod = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, "0");
+  const havola = hex(crypto.getRandomValues(new Uint8Array(32)).buffer);
+  const xesh = hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(havola)));
+  await rpc("kirish_kodi_yarat", { f: u.id, p_kod: kod, p_havola_xesh: xesh });
+  return yubor(chat, [
+    "🌐 <b>Saytga kirish</b>",
+    "",
+    "1) Pastdagi tugmani bosing — brauzerda ochiladi va o'zi kiradi.",
+    `2) Yoki o'rnatilgan ilovada shu kodni kiriting: <code>${kod}</code>`,
+    "",
+    "⏳ 10 daqiqa amal qiladi, bir marta ishlatiladi. Hech kimga bermang.",
+    "",
+    "📲 <b>Telefonga o'rnatish:</b> saytni ochgach — Android: menyu ⋮ → «Ilovani o'rnatish»; iPhone (Safari): Ulashish → «Bosh ekranga qo'shish».",
+  ].join("\n"), [[{ text: "🌐 Saytni ochish", url: `${APP_URL}#kirish=${havola}` }]]);
+}
 
 async function xabar(m: any) {
   if (m.chat?.type !== "private" || !m.text) return;
@@ -174,7 +197,12 @@ async function buyruq(u: Foyd, chat: number, matn: string) {
 
   switch (cmd) {
     case "start":
-      return yubor(chat, `Assalomu alaykum, ${esc(u.ism ?? "")}! 👋\nMen sizning shaxsiy moliya yordamchingizman.\n\n${YORDAM}`);
+      return yubor(chat, `Assalomu alaykum, ${esc(u.ism ?? "")}! 👋\nMen sizning shaxsiy moliya yordamchingizman.\n\n${YORDAM}`, ILOVA_TUGMA);
+    case "ilova":
+    case "app":
+      return yubor(chat, "📱 Ilova: bosh sahifa, tezkor tugmalar, grafikli hisobotlar va limitlar.", ILOVA_TUGMA);
+    case "sayt":
+      return saytKirish(u, chat);
     case "yordam":
     case "help":
       return yubor(chat, YORDAM);

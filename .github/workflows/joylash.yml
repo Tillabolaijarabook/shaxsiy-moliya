@@ -26,6 +26,13 @@ jobs:
           node-version: 22
       - name: Parser sinovlari
         run: node supabase/tests/parser.test.ts
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Telegram imzo sinovlari va tip tekshiruvi
+        run: |
+          deno test supabase/tests/telegram.test.ts
+          cd supabase/functions && deno check telegram-bot/index.ts app-api/index.ts
       - name: Baza sinovlari
         env:
           PGHOST: localhost
@@ -34,7 +41,10 @@ jobs:
         run: |
           psql -q -v ON_ERROR_STOP=1 -f supabase/tests/00_supabase_stub.sql
           for f in supabase/migrations/*.sql; do psql -q -v ON_ERROR_STOP=1 -f "$f"; done
-          psql -q -v ON_ERROR_STOP=1 -f supabase/tests/01_asos.sql
+          for f in supabase/tests/[0-9][0-9]_*.sql; do
+            [ "$f" = supabase/tests/00_supabase_stub.sql ] && continue
+            echo "== $f"; psql -q -v ON_ERROR_STOP=1 -f "$f"
+          done
 
   joylash:
     needs: sinov
@@ -45,6 +55,7 @@ jobs:
       TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TG_OWNER: ${{ secrets.TELEGRAM_OWNER_ID }}
       PROJECT_REF: ngopcjgkpdixdjsyouxv
+      APP_URL: https://tillabolaijarabook.github.io/shaxsiy-moliya/
     steps:
       - uses: actions/checkout@v4
 
@@ -68,12 +79,14 @@ jobs:
 
       - name: Bot sirlarini Supabase'ga yozish
         run: |
-          set -- "TELEGRAM_BOT_TOKEN=$TG_TOKEN"
+          set -- "TELEGRAM_BOT_TOKEN=$TG_TOKEN" "APP_URL=$APP_URL"
           if [ -n "$TG_OWNER" ]; then set -- "$@" "TELEGRAM_OWNER_ID=$TG_OWNER"; fi
           supabase secrets set --project-ref "$PROJECT_REF" --yes "$@"
 
-      - name: Botni joylash
-        run: supabase functions deploy telegram-bot --project-ref "$PROJECT_REF" --no-verify-jwt --yes
+      - name: Bot va ilova API'sini joylash
+        run: |
+          supabase functions deploy telegram-bot --project-ref "$PROJECT_REF" --no-verify-jwt --yes
+          supabase functions deploy app-api --project-ref "$PROJECT_REF" --no-verify-jwt --yes
 
       - name: Telegram webhook va buyruqlar menyusi
         run: |
@@ -83,6 +96,7 @@ jobs:
             -d "{\"url\":\"https://$PROJECT_REF.supabase.co/functions/v1/telegram-bot\",\"secret_token\":\"$KALIT\",\"allowed_updates\":[\"message\",\"callback_query\"]}" \
             | tee /dev/stderr | grep -q '"ok":true'
           curl -sS "$API/setMyCommands" -H 'content-type: application/json' -d '{"commands":[
+            {"command":"ilova","description":"📱 Ilovani ochish"},
             {"command":"tez","description":"Tez yozish (tez-tez yoziladiganlar)"},
             {"command":"bugun","description":"Bugungi hisobot"},
             {"command":"hafta","description":"Shu hafta"},
@@ -92,6 +106,9 @@ jobs:
             {"command":"oxirgi","description":"Oxirgi yozuvlar"},
             {"command":"limit","description":"Oylik limitlar"},
             {"command":"takroriy","description":"Har oylik toʻlovlar"},
+            {"command":"sayt","description":"Saytga kirish / telefonga oʻrnatish"},
             {"command":"yordam","description":"Qanday yozish kerak"}]}' | grep -q '"ok":true'
+          curl -sS "$API/setChatMenuButton" -H 'content-type: application/json' \
+            -d "{\"menu_button\":{\"type\":\"web_app\",\"text\":\"📱 Ilova\",\"web_app\":{\"url\":\"$APP_URL\"}}}" | grep -q '"ok":true'
           echo "Webhook holati:"
           curl -sS "$API/getWebhookInfo" | python3 -c "import sys,json; r=json.load(sys.stdin)['result']; print(' url:', r.get('url')); print(' kutilayotgan:', r.get('pending_update_count')); print(' oxirgi xato:', r.get('last_error_message', '-'))"

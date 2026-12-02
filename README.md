@@ -1,6 +1,10 @@
 # Shaxsiy moliya
 
-Oylik daromad va xarajatlar hisobi: **Telegram bot** (keyinroq Mini App va sayt) + **Supabase** bazasi.
+Oylik daromad va xarajatlar hisobi: **Telegram bot** + **Mini App** + telefonga o'rnatiladigan **sayt (PWA)** + **Supabase** bazasi.
+
+* Sayt / ilova: **https://tillabolaijarabook.github.io/shaxsiy-moliya/**
+* Telegram ichida: botdagi **📱 Ilova** tugmasi yoki `/ilova`
+* Brauzerda yoki o'rnatilgan ilovada kirish: botga `/sayt` → havola yoki 6 xonali kod
 Pul qayerga ketyapti, qaysi kunlari ko'p sarflanyapti — hisobot va xulosalar bilan.
 
 ```
@@ -8,7 +12,11 @@ Telegram ──► Supabase Edge Function (telegram-bot) ──► PostgreSQL (j
                     ▲
           pg_cron (har 10 daqiqa): kunlik / haftalik / oylik xulosa, takroriy to'lovlar
 
-GitHub (main) ──► GitHub Actions: sinovlar → baza migratsiyasi → bot joylanadi → webhook o'rnatiladi
+Mini App / sayt (app/, GitHub Pages) ──► Edge Function (app-api) ──► o'sha baza
+   kirish: Telegram initData imzosi  yoki  bot bergan kod → sessiya tokeni (90 kun)
+
+GitHub (main) ──► GitHub Actions: sinovlar → baza migratsiyasi → bot va API joylanadi → webhook, menyu tugmasi
+              └─► app/ o'zgarsa: sayt GitHub Pages'ga chiqadi
 ```
 
 ## Bot qanday ishlaydi
@@ -39,6 +47,21 @@ har oyning 1-sanasi 09:00 — o'tgan oy yakuni.
 **Xulosalar** (avtomatik topiladi): qaysi hafta kuni ko'p sarflanadi, dam olish va ish kunlari farqi,
 oldingi oy/haftaga nisbatan qaysi toifa oshgan, kunlik o'rtacha, oy oxiriga prognoz, jamg'arma foizi, limitlar.
 
+## Ilova (Mini App va sayt)
+
+Bitta kod (`app/`) ikkalasida ishlaydi:
+
+| Bo'lim | Nima bor |
+|---|---|
+| 🏠 Asosiy | Oy rasxodi, bugun, daromad, hamyonlar qoldig'i, **⚡ tezkor tugmalar** (bir bosishda yozish), toifalar, oxirgi yozuvlar |
+| ➕ Qo'shish | "taksi 25000" deb yozsangiz maydonlar o'zi to'ladi; toifa, hamyon, sana tugmalari; o'xshash yozuv bo'lsa so'raydi; "Bekor qilish" |
+| 📊 Hisobot | Oy / hafta, doiraviy diagramma, toifalar (limit bilan), hafta kunlari, **kalendar issiqlik xaritasi**, xulosalar, daromad manbalari |
+| 🧾 Yozuvlar | Oy bo'yicha, kunlarga bo'lingan; bosib tahrirlash yoki o'chirish (qaytarish mumkin) |
+| 🎯 Limitlar | Har toifaga oylik limit, qancha qolgani |
+
+**Telefonga o'rnatish**: botga `/sayt` → havolani oching → Android: menyu ⋮ → «Ilovani o'rnatish»;
+iPhone (Safari): Ulashish → «Bosh ekranga qo'shish» → ilovani ochib, bot bergan kodni kiriting.
+
 ## O'rnatish (bir marta)
 
 Supabase loyihasi: `ngopcjgkpdixdjsyouxv` (Shaxsiy moliya).
@@ -64,9 +87,12 @@ Supabase loyihasi: `ngopcjgkpdixdjsyouxv` (Shaxsiy moliya).
 supabase/
   migrations/                 baza: jadvallar, funksiyalar, cron
   functions/telegram-bot/     bot (Deno, Edge Function)
+  functions/app-api/          Mini App / sayt API
   functions/_shared/          parser.ts — matnni tushunish, hisobot.ts — hisobot va xulosalar
   tests/                      sinovlar (GitHub Actions'da har safar ishlaydi)
-.github/workflows/joylash.yml sinov → joylash
+app/                          Mini App + sayt (PWA): index.html, app.js, style.css, sw.js, manifest
+.github/workflows/joylash.yml sinov → baza, bot, API
+.github/workflows/sahifa.yml  sayt → GitHub Pages
 ```
 
 **Xavfsizlik**: bazaga faqat Edge Function (service_role) kiradi; RLS yoqilgan, ochiq kalit bilan hech narsa o'qib bo'lmaydi.
@@ -77,7 +103,6 @@ Hech narsa butunlay o'chirilmaydi — o'chirilgan yozuv `ochirilgan` vaqti bilan
 
 ## Keyingi bosqichlar
 
-- [ ] Mini App / sayt: bosh sahifa, grafiklar (kalendar issiqlik xaritasi, toifalar), yozuvlarni tahrirlash
 - [ ] Hamyonlar orasida o'tkazma (`kartadan naqdga 500k`)
 - [ ] Qarzlar (berdim / oldim)
 - [ ] Excel'ga eksport

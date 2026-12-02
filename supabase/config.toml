@@ -4,3 +4,7 @@ project_id = "shaxsiy-moliya"
 [functions.telegram-bot]
 # Telegram webhook va cron JWT'siz chaqiradi; himoya — maxfiy webhook kaliti
 verify_jwt = false
+
+[functions.app-api]
+# Mini App / sayt API: kirish Telegram initData imzosi yoki sessiya tokeni bilan tekshiriladi
+verify_jwt = false
