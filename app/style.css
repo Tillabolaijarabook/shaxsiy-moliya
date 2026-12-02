@@ -3,12 +3,12 @@
   --karta: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #ffffff));
   --matn: var(--tg-theme-text-color, #15171c);
   --xira: var(--tg-theme-hint-color, #8a8f99);
-  --urgu: var(--tg-theme-button-color, #2f7cf6);
+  --urgu: var(--tg-theme-button-color, #15a06c);
   --urgu-matn: var(--tg-theme-button-text-color, #ffffff);
-  --havola: var(--tg-theme-link-color, #2f7cf6);
+  --havola: var(--tg-theme-link-color, #12895d);
   --chiziq: rgba(128, 128, 128, .18);   /* eski iOS (16.2 dan oldin) uchun */
-  --urgu-och: rgba(47, 124, 246, .14);
-  --urgu-soya: rgba(47, 124, 246, .4);
+  --urgu-och: rgba(21, 160, 108, .14);
+  --urgu-soya: rgba(21, 160, 108, .4);
   --qizil-och: rgba(229, 72, 77, .12);
   --qizil: #e5484d;
   --yashil: #30a46c;
@@ -25,7 +25,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-tg]) {
-    --bg: #101114; --karta: #1b1d22; --matn: #eceef2; --xira: #8b909a; --urgu: #4a8df8;
+    --bg: #101114; --karta: #1b1d22; --matn: #eceef2; --xira: #8b909a; --urgu: #2bbd85; --havola: #3fcf95;
   }
 }
 
@@ -170,12 +170,14 @@ input, select, textarea { font-size: 16px !important; }
   padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
 }
 #nav button { display: flex; flex-direction: column; align-items: center; font-size: 11px; color: var(--xira); gap: 1px; padding: 2px 0; }
-#nav button span { font-size: 20px; filter: grayscale(1); opacity: .7; }
+#nav button > svg { width: 24px; height: 24px; }
 #nav button.faol { color: var(--urgu); font-weight: 600; }
-#nav button.faol span { filter: none; opacity: 1; }
+
 #qoshBtn .plus { width: 48px; height: 48px; border-radius: 50%; background: var(--urgu); color: var(--urgu-matn) !important;
-  display: grid; place-items: center; font-size: 28px !important; filter: none !important; opacity: 1 !important;
+  display: grid; place-items: center;
   box-shadow: 0 4px 14px var(--urgu-soya); margin-top: -18px; }
+#qoshBtn .plus svg { width: 26px; height: 26px; }
+.logo { width: 76px; height: 76px; border-radius: 18px; box-shadow: 0 6px 20px rgba(13,116,82,.3); }
 
 /* ── Pastdan chiquvchi oyna ── */
 #parda { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 20; animation: paydo .2s; }

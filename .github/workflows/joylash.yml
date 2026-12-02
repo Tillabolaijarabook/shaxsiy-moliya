@@ -54,6 +54,7 @@ jobs:
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TG_OWNER: ${{ secrets.TELEGRAM_OWNER_ID }}
+      TG_RUXSAT: ${{ secrets.TELEGRAM_RUXSAT }}
       PROJECT_REF: ngopcjgkpdixdjsyouxv
       APP_URL: https://tillabolaijarabook.github.io/shaxsiy-moliya/
     steps:
@@ -81,6 +82,7 @@ jobs:
         run: |
           set -- "TELEGRAM_BOT_TOKEN=$TG_TOKEN" "APP_URL=$APP_URL"
           if [ -n "$TG_OWNER" ]; then set -- "$@" "TELEGRAM_OWNER_ID=$TG_OWNER"; fi
+          if [ -n "$TG_RUXSAT" ]; then set -- "$@" "TELEGRAM_RUXSAT=$(echo "$TG_RUXSAT" | tr -d ' ')"; fi
           supabase secrets set --project-ref "$PROJECT_REF" --yes "$@"
 
       - name: Bot va ilova API'sini joylash

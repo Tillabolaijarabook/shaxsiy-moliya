@@ -31,6 +31,8 @@ async function rpc<T = any>(fn: string, args: Record<string, unknown>): Promise<
 const enc = new TextEncoder();
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 const initDataTekshir = (d: string) => initDataImzo(d, TOKEN);
+const RUXSAT = (Deno.env.get("TELEGRAM_RUXSAT") ?? "").split(/[\s,;]+/).filter((x) => /^\d+$/.test(x)).map(Number);
+const ruxsatmi = (tgId: number) => !RUXSAT.length || RUXSAT.includes(Number(tgId));
 
 // ───────────────────────── Amallar ─────────────────────────
 type Amal = (f: number, d: any) => Promise<unknown>;
@@ -164,6 +166,7 @@ async function foydalanuvchiId(req: Request, d: any): Promise<number> {
   if (d.initData) {
     const tg = await initDataTekshir(String(d.initData));
     if (!tg) throw new Xato("Telegram imzosi tekshiruvdan o'tmadi. Ilovani qayta oching.", 401);
+    if (!ruxsatmi(tg.id)) throw new Xato("⛔ Bu shaxsiy ilova.", 403);
     const { data: u } = await db.from("foydalanuvchilar").select("id").eq("telegram_id", tg.id).maybeSingle();
     if (!u) throw new Xato("Avval botga /start yozing", 403);
     return u.id;
@@ -171,7 +174,11 @@ async function foydalanuvchiId(req: Request, d: any): Promise<number> {
   const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (/^[a-f0-9]{64}$/.test(token)) {
     const f = await rpc<number | null>("sessiya_tekshir", { p_token_xesh: await sha256(token) });
-    if (f) return f;
+    if (f) {
+      const { data: u } = await db.from("foydalanuvchilar").select("telegram_id").eq("id", f).single();
+      if (u && ruxsatmi(u.telegram_id)) return f;
+      throw new Xato("⛔ Bu shaxsiy ilova.", 403);
+    }
   }
   throw new Xato("kirish_kerak", 401);
 }

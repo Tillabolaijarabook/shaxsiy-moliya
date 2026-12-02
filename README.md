@@ -74,7 +74,7 @@ Supabase loyihasi: `ngopcjgkpdixdjsyouxv` (Shaxsiy moliya).
    | `SUPABASE_ACCESS_TOKEN` | 1-qadamdagi token |
    | `SUPABASE_DB_PASSWORD` | Supabase loyihasini ochganda qo'ygan baza paroli |
    | `TELEGRAM_BOT_TOKEN` | @BotFather bergan token |
-   | `TELEGRAM_OWNER_ID` | *(ixtiyoriy)* sizning Telegram ID raqamingiz (@userinfobot). Qo'ymasangiz — botga birinchi `/start` bosgan odam yagona egasi bo'ladi |
+   | `TELEGRAM_RUXSAT` | Botdan va saytdan foydalanadigan **2 kishining** Telegram ID'lari, vergul bilan: `123456789,987654321`. Har birining akkaunti va ma'lumotlari alohida. Qo'ymasangiz — birinchi `/start` bosgan odam yagona egasi bo'ladi |
 
 3. *Actions → Supabase'ga joylash → Run workflow* (yoki `main` ga istalgan o'zgarish).
    Tugagach botga `/start` yozing.
@@ -96,7 +96,8 @@ app/                          Mini App + sayt (PWA): index.html, app.js, style.c
 ```
 
 **Xavfsizlik**: bazaga faqat Edge Function (service_role) kiradi; RLS yoqilgan, ochiq kalit bilan hech narsa o'qib bo'lmaydi.
-Telegram so'rovlari maxfiy webhook kaliti bilan tekshiriladi; bot faqat egasiga javob beradi.
+Telegram so'rovlari maxfiy webhook kaliti bilan tekshiriladi; bot va sayt faqat `TELEGRAM_RUXSAT` dagi ID'larga ishlaydi,
+boshqalarga "⛔ Bu shaxsiy bot." deydi va egasiga begonaning ismi va ID'si yuboriladi.
 Hech narsa butunlay o'chirilmaydi — o'chirilgan yozuv `ochirilgan` vaqti bilan qoladi.
 
 **Mahalliy sinov**: `node supabase/tests/parser.test.ts` va `sh supabase/tests/ishga_tushir.sh` (PostgreSQL kerak).

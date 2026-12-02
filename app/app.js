@@ -621,8 +621,8 @@ function kirishEkrani(xato) {
   $("#nav").hidden = true;
   $("#main").innerHTML = `
     <div class="xato-blok" style="padding-top:40px">
-      <div class="e">💰</div>
-      <h2 style="margin:8px 0 4px">Shaxsiy moliya</h2>
+      <img class="logo" src="img/icon.svg" alt="">
+      <h2 style="margin:12px 0 4px">Shaxsiy moliya</h2>
       <div class="xira">Kirish uchun botga <b>/sayt</b> yozing — bot havola va 6 xonali kod beradi.</div>
     </div>
     <div class="karta">

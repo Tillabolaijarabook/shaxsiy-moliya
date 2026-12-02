@@ -1,5 +1,5 @@
 // Ilova qobig'ini keshlaydi (tez ochilishi va o'rnatilishi uchun). Ma'lumotlar (API) har doim internetdan.
-const KESH = "moliya-v3";
+const KESH = "moliya-v4";
 const FAYLLAR = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest", "img/icon-192.png", "img/icon.svg"];
 
 self.addEventListener("install", (e) => {

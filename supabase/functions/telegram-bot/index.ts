@@ -10,6 +10,8 @@ import {
 const TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
 const APP_URL = Deno.env.get("APP_URL") ?? "https://tillabolaijarabook.github.io/shaxsiy-moliya/";
 const EGASI = Deno.env.get("TELEGRAM_OWNER_ID") ? Number(Deno.env.get("TELEGRAM_OWNER_ID")) : null;
+// Ruxsat etilgan Telegram ID'lar (vergul bilan), ko'pi bilan 2 kishi. Bo'sh bo'lsa — faqat birinchi /start bosgan egasi.
+const RUXSAT = (Deno.env.get("TELEGRAM_RUXSAT") ?? "").split(/[\s,;]+/).filter((x) => /^\d+$/.test(x)).map(Number);
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
 });
@@ -50,7 +52,9 @@ async function webhookKalit(): Promise<string> {
 interface Foyd { id: number; telegram_id: number; ism: string; kunlik_soat: number; kutish: any }
 
 async function foydalanuvchi(from: { id: number; first_name?: string }): Promise<Foyd | null> {
-  const u = await rpc<Foyd | null>("bot_foydalanuvchi", { p_tg: from.id, p_ism: from.first_name ?? null, p_egasi: EGASI });
+  const u = await rpc<Foyd | null>("bot_foydalanuvchi", {
+    p_tg: from.id, p_ism: from.first_name ?? null, p_egasi: EGASI, p_ruxsat: RUXSAT.length ? RUXSAT : null,
+  });
   return u && u.id ? u : null;
 }
 
@@ -157,7 +161,10 @@ async function xabar(m: any) {
   if (m.chat?.type !== "private" || !m.text) return;
   const chat = m.chat.id;
   const u = await foydalanuvchi(m.from);
-  if (!u) return yubor(chat, "⛔ Bu shaxsiy bot.");
+  if (!u) {
+    if (String(m.text).startsWith("/start")) await begonaHaqida(m.from);
+    return yubor(chat, "⛔ Bu shaxsiy bot.");
+  }
   const matn: string = m.text.trim();
 
   if (matn.startsWith("/")) {
@@ -192,6 +199,20 @@ async function xabar(m: any) {
     const izoh = t.kichik_son ? `<i>(${qator.match(/\d+/)?.[0]} deb yozdingiz — ${som(t.summa)} deb oldim)</i>` : "";
     await kartaYubor(u, chat, q, izoh);
   }
+}
+
+// Ro'yxatda yo'q odam /start bossa — egasiga xabar (ikkinchi odamning ID'sini bilib olish uchun ham qulay)
+async function begonaHaqida(from: { id: number; first_name?: string; last_name?: string; username?: string }) {
+  const { data: ega } = await db.from("foydalanuvchilar").select("telegram_id").order("id").limit(1).maybeSingle();
+  if (!ega || ega.telegram_id === from.id) return;
+  const ism = [from.first_name, from.last_name].filter(Boolean).join(" ");
+  await yubor(ega.telegram_id, [
+    "🔔 <b>Botga begona odam kirmoqchi bo'ldi</b>",
+    `👤 ${esc(ism)}${from.username ? ` (@${esc(from.username)})` : ""}`,
+    `🆔 <code>${from.id}</code>`,
+    "",
+    "Unga ruxsat berish uchun shu ID'ni GitHub'dagi <code>TELEGRAM_RUXSAT</code> secret'iga qo'shing (vergul bilan, ko'pi bilan 2 ta).",
+  ].join("\n"));
 }
 
 async function buyruq(u: Foyd, chat: number, matn: string) {
@@ -489,6 +510,7 @@ async function rejali() {
   const { data: users } = await db.from("foydalanuvchilar").select("*");
 
   for (const u of (users ?? []) as Foyd[]) {
+    if (RUXSAT.length && !RUXSAT.includes(Number(u.telegram_id))) continue;
     const chat = u.telegram_id;
     try {
       if (soat >= 9) {
