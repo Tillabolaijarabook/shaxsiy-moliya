@@ -139,12 +139,17 @@ async function saytKirish(u: Foyd, chat: number) {
   return yubor(chat, [
     "🌐 <b>Saytga kirish</b>",
     "",
-    "1) Pastdagi tugmani bosing — brauzerda ochiladi va o'zi kiradi.",
-    `2) Yoki o'rnatilgan ilovada shu kodni kiriting: <code>${kod}</code>`,
+    `🔑 Kod: <code>${kod}</code>  (30 daqiqa, bir marta)`,
     "",
-    "⏳ 10 daqiqa amal qiladi, bir marta ishlatiladi. Hech kimga bermang.",
+    "<b>Android / kompyuter:</b> pastdagi tugmani bosing — sayt ochiladi va o'zi kiradi. Keyin brauzer menyusi ⋮ → «Ilovani o'rnatish».",
     "",
-    "📲 <b>Telefonga o'rnatish:</b> saytni ochgach — Android: menyu ⋮ → «Ilovani o'rnatish»; iPhone (Safari): Ulashish → «Bosh ekranga qo'shish».",
+    "<b>iPhone:</b>",
+    `1) Safari'da oching: ${APP_URL}`,
+    "   (tugma Telegram ichida ochsa — pastdagi 🧭 Safari belgisini bosing)",
+    "2) Ulashish ⎋ → «На экран \"Домой\"» → Добавить",
+    "3) Bosh ekrandagi «Moliya»ni oching va yuqoridagi kodni kiriting",
+    "",
+    "Kodni hech kimga bermang.",
   ].join("\n"), [[{ text: "🌐 Saytni ochish", url: `${APP_URL}#kirish=${havola}` }]]);
 }
 

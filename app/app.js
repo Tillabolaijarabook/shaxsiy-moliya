@@ -577,12 +577,17 @@ function tasdiq(matn) {
 let ornatishHodisa = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); ornatishHodisa = e; });
 const ornatilgan = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-const iOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const iOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
 function ornatishMatni() {
   if (MINI) return `Telefonga alohida ilova qilib o'rnatish uchun botga <b>/sayt</b> yozing — havolani brauzerda ochib, "Bosh ekranga qo'shish" ni tanlaysiz.`;
   if (ornatilgan()) return "✅ Ilova o'rnatilgan.";
-  if (iOS) return `Safari'da pastdagi <b>Ulashish ⎋</b> tugmasi → <b>"На экран «Домой» / Add to Home Screen"</b>.`;
+  if (iOS) return `<b>iPhone'da o'rnatish:</b><br>
+    1) Sayt <b>Safari</b>'da ochilgan bo'lsin. Telegram ichida ochilgan bo'lsa — pastdagi <b>🧭 Safari</b> belgisini bosing
+    (yoki manzilni nusxalab Safari'ga qo'ying: <b>${esc(location.host + location.pathname)}</b>).<br>
+    2) Pastdagi <b>Ulashish ⎋</b> tugmasi → <b>«На экран "Домой"» / «Add to Home Screen»</b> → <b>Добавить</b>.<br>
+    3) Bosh ekrandagi <b>Moliya</b> ilovasini oching va botdagi <b>6 xonali kodni</b> kiriting
+    (o'rnatilgan ilova Safari bilan bir xotirada emas, shuning uchun bir marta kod kerak).`;
   return `Brauzer menyusi <b>⋮</b> → <b>"Ilovani o'rnatish" / "Добавить на главный экран"</b>.`;
 }
 

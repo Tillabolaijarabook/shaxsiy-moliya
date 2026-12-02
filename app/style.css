@@ -6,12 +6,22 @@
   --urgu: var(--tg-theme-button-color, #2f7cf6);
   --urgu-matn: var(--tg-theme-button-text-color, #ffffff);
   --havola: var(--tg-theme-link-color, #2f7cf6);
-  --chiziq: color-mix(in srgb, var(--matn) 10%, transparent);
+  --chiziq: rgba(128, 128, 128, .18);   /* eski iOS (16.2 dan oldin) uchun */
+  --urgu-och: rgba(47, 124, 246, .14);
+  --urgu-soya: rgba(47, 124, 246, .4);
+  --qizil-och: rgba(229, 72, 77, .12);
   --qizil: #e5484d;
   --yashil: #30a46c;
   --sariq: #f5a524;
   --r: 16px;
   color-scheme: light dark;
+}
+@supports (color: color-mix(in srgb, red 50%, blue)) {
+  :root {
+    --chiziq: color-mix(in srgb, var(--matn) 10%, transparent);
+    --urgu-och: color-mix(in srgb, var(--urgu) 14%, var(--karta));
+    --urgu-soya: color-mix(in srgb, var(--urgu) 45%, transparent);
+  }
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-tg]) {
@@ -23,6 +33,7 @@
 [hidden] { display: none !important; }
 html, body { margin: 0; background: var(--bg); color: var(--matn); }
 body {
+  -webkit-text-size-adjust: 100%;
   font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   padding-bottom: calc(76px + env(safe-area-inset-bottom));
   overscroll-behavior-y: none;
@@ -37,7 +48,11 @@ h3 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacin
 .yashil { color: var(--yashil); }
 .raqam { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-main { padding: 12px 12px 8px; max-width: 640px; margin: 0 auto; }
+main { padding: calc(12px + env(safe-area-inset-top)) 12px 8px; max-width: 640px; margin: 0 auto; }
+html[data-tg] main { padding-top: 12px; }
+input, select, textarea { font-size: 16px !important; }
+.summa-maydon input { font-size: 34px !important; }
+#kod { font-size: 28px !important; }
 
 .karta { background: var(--karta); border-radius: var(--r); padding: 14px 16px; }
 .karta + .karta { margin-top: 10px; }
@@ -68,7 +83,7 @@ main { padding: 12px 12px 8px; max-width: 640px; margin: 0 auto; }
 .btn.urgu { background: var(--urgu); color: var(--urgu-matn); }
 .btn.rasxod { color: var(--qizil); }
 .btn.daromad { color: var(--yashil); }
-.btn.xavf { color: var(--qizil); background: color-mix(in srgb, var(--qizil) 12%, transparent); }
+.btn.xavf { color: var(--qizil); background: var(--qizil-och); }
 .btn:disabled { opacity: .5; }
 .bosh-holat { text-align: center; padding: 18px; color: var(--xira); }
 
@@ -116,7 +131,8 @@ main { padding: 12px 12px 8px; max-width: 640px; margin: 0 auto; }
 
 .ustunlar { display: flex; align-items: flex-end; gap: 6px; height: 120px; padding-top: 18px; }
 .ustun { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
-.ustun i { width: 100%; max-width: 34px; border-radius: 6px 6px 2px 2px; background: color-mix(in srgb, var(--urgu) 35%, transparent); min-height: 2px; position: relative; }
+.ustun i { width: 100%; max-width: 34px; border-radius: 6px 6px 2px 2px; background: var(--urgu); opacity: .35; min-height: 2px; position: relative; }
+.ustun.max i, .kunlik .ustun.bugun i { opacity: 1; }
 .ustun.max i { background: var(--urgu); }
 .ustun em { font-style: normal; font-size: 10px; color: var(--xira); margin-bottom: 3px; white-space: nowrap; }
 .ustun span { font-size: 11px; color: var(--xira); margin-top: 4px; }
@@ -159,12 +175,13 @@ main { padding: 12px 12px 8px; max-width: 640px; margin: 0 auto; }
 #nav button.faol span { filter: none; opacity: 1; }
 #qoshBtn .plus { width: 48px; height: 48px; border-radius: 50%; background: var(--urgu); color: var(--urgu-matn) !important;
   display: grid; place-items: center; font-size: 28px !important; filter: none !important; opacity: 1 !important;
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--urgu) 45%, transparent); margin-top: -18px; }
+  box-shadow: 0 4px 14px var(--urgu-soya); margin-top: -18px; }
 
 /* ── Pastdan chiquvchi oyna ── */
 #parda { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 20; animation: paydo .2s; }
 #sheet {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; max-height: 92vh; overflow-y: auto;
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; max-height: calc(100% - env(safe-area-inset-top) - 24px); overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: var(--bg); border-radius: 20px 20px 0 0; padding: 8px 14px calc(16px + env(safe-area-inset-bottom));
   max-width: 640px; margin: 0 auto; animation: chiq .25s cubic-bezier(.2,.8,.2,1);
 }
@@ -190,7 +207,7 @@ main { padding: 12px 12px 8px; max-width: 640px; margin: 0 auto; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { background: var(--karta); border-radius: 10px; padding: 7px 10px; font-size: 14px; border: 1.5px solid transparent; }
-.chip.faol { border-color: var(--urgu); background: color-mix(in srgb, var(--urgu) 12%, var(--karta)); font-weight: 600; }
+.chip.faol { border-color: var(--urgu); background: var(--urgu-och); font-weight: 600; }
 .chip input[type=date] { border: 0; background: none; padding: 0; font-size: 14px; color: inherit; }
 .saqla-blok { position: sticky; bottom: calc(-16px - env(safe-area-inset-bottom)); background: var(--bg); padding: 12px 0 4px; margin-top: 8px; }
 

@@ -19,6 +19,8 @@ select pg_temp.tekshir(sessiya_tekshir('yoq') is null, 'begona token rad etildi'
 select kirish_kodi_yarat((select id from foydalanuvchilar where telegram_id = 111), '654321', 'havola2');
 \o
 select pg_temp.tekshir((kirish(null, 'havola2', 'tok3', 'x')->>'foydalanuvchi_id') is not null, 'havola bilan kirish');
+select pg_temp.tekshir((kirish(null, 'havola2', 'tok3b', 'x')) ? 'xato', 'havola ikkinchi marta ishlamaydi');
+select pg_temp.tekshir((kirish('654321', null, 'tok3c', 'iPhone')->>'foydalanuvchi_id') is not null, 'havola ishlatilgach ham kod ishlaydi (iPhone)');
 -- Brute-force: 20 xatodan keyin kod bilan kirish yopiladi
 \o /dev/null
 select kirish_kodi_yarat((select id from foydalanuvchilar where telegram_id = 111), '111111', 'havola3');
