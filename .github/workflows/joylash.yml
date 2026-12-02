@@ -1,0 +1,97 @@
+name: Supabase'ga joylash
+
+# main'ga har o'zgarish yuborilganda: baza yangilanadi, bot joylanadi, Telegram webhook o'rnatiladi.
+# Qo'lda ishga tushirish: Actions → "Supabase'ga joylash" → Run workflow
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency: joylash
+
+jobs:
+  sinov:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Parser sinovlari
+        run: node supabase/tests/parser.test.ts
+      - name: Baza sinovlari
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: |
+          psql -q -v ON_ERROR_STOP=1 -f supabase/tests/00_supabase_stub.sql
+          for f in supabase/migrations/*.sql; do psql -q -v ON_ERROR_STOP=1 -f "$f"; done
+          psql -q -v ON_ERROR_STOP=1 -f supabase/tests/01_asos.sql
+
+  joylash:
+    needs: sinov
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TG_OWNER: ${{ secrets.TELEGRAM_OWNER_ID }}
+      PROJECT_REF: ngopcjgkpdixdjsyouxv
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Secretlar borligini tekshirish
+        run: |
+          xato=0
+          for v in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD TG_TOKEN; do
+            if [ -z "${!v}" ]; then echo "::error::GitHub secret qo'yilmagan: $v"; xato=1; fi
+          done
+          exit $xato
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Loyihaga ulanish
+        run: supabase link --project-ref "$PROJECT_REF"
+
+      - name: Bazani yangilash (migratsiyalar)
+        run: supabase db push
+
+      - name: Bot sirlarini Supabase'ga yozish
+        run: |
+          set -- "TELEGRAM_BOT_TOKEN=$TG_TOKEN"
+          if [ -n "$TG_OWNER" ]; then set -- "$@" "TELEGRAM_OWNER_ID=$TG_OWNER"; fi
+          supabase secrets set --project-ref "$PROJECT_REF" "$@"
+
+      - name: Botni joylash
+        run: supabase functions deploy telegram-bot --project-ref "$PROJECT_REF" --no-verify-jwt
+
+      - name: Telegram webhook va buyruqlar menyusi
+        run: |
+          KALIT=$(printf '%s' "webhook:$TG_TOKEN" | sha256sum | cut -c1-40)
+          API="https://api.telegram.org/bot$TG_TOKEN"
+          curl -sS "$API/setWebhook" -H 'content-type: application/json' \
+            -d "{\"url\":\"https://$PROJECT_REF.supabase.co/functions/v1/telegram-bot\",\"secret_token\":\"$KALIT\",\"allowed_updates\":[\"message\",\"callback_query\"]}" \
+            | tee /dev/stderr | grep -q '"ok":true'
+          curl -sS "$API/setMyCommands" -H 'content-type: application/json' -d '{"commands":[
+            {"command":"tez","description":"Tez yozish (tez-tez yoziladiganlar)"},
+            {"command":"bugun","description":"Bugungi hisobot"},
+            {"command":"hafta","description":"Shu hafta"},
+            {"command":"oy","description":"Shu oy: hisobot va xulosalar"},
+            {"command":"otganoy","description":"Oʻtgan oy"},
+            {"command":"hamyonlar","description":"Hamyonlar qoldigʻi"},
+            {"command":"oxirgi","description":"Oxirgi yozuvlar"},
+            {"command":"limit","description":"Oylik limitlar"},
+            {"command":"takroriy","description":"Har oylik toʻlovlar"},
+            {"command":"yordam","description":"Qanday yozish kerak"}]}' | grep -q '"ok":true'
+          echo "Webhook holati:"
+          curl -sS "$API/getWebhookInfo" | python3 -c "import sys,json; r=json.load(sys.stdin)['result']; print(' url:', r.get('url')); print(' kutilayotgan:', r.get('pending_update_count')); print(' oxirgi xato:', r.get('last_error_message', '-'))"

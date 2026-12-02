@@ -1,0 +1,6 @@
+# Supabase CLI sozlamasi (GitHub Actions shu orqali joylaydi)
+project_id = "shaxsiy-moliya"
+
+[functions.telegram-bot]
+# Telegram webhook va cron JWT'siz chaqiradi; himoya — maxfiy webhook kaliti
+verify_jwt = false
